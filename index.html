@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1on1 日程調整</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--sub:#6b6b70;--line:#e5e3de;--free:#eef6f0;--freeh:#d5ebdc;--sel:#1f7a4d;--busy:#efede8;--accent:#1f7a4d;--warn:#b54708}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
+.wrap{max-width:980px;margin:0 auto;padding:16px 14px 60px}
+h1{font-size:20px;margin:6px 0 2px}
+.sub{color:var(--sub);font-size:13px;line-height:1.6}
+.banner{background:#fff7e6;border:1px solid #f5d9a8;color:#7a4b00;border-radius:10px;padding:8px 12px;font-size:13px;margin:10px 0}
+.tabs{display:flex;gap:4px;margin:14px 0 12px;background:#e9e7e2;padding:4px;border-radius:10px;width:fit-content}
+.tabs button{border:0;background:transparent;padding:8px 18px;border-radius:8px;font:inherit;font-size:14px;cursor:pointer;color:var(--sub)}
+.tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+label{font-size:13px;color:var(--sub);display:block;margin-bottom:6px}
+input[type=text],textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+textarea{min-height:60px;resize:vertical}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.pager .wk{font-size:14px;font-weight:600}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:14px;padding:8px 14px;border-radius:8px;cursor:pointer}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;padding:12px 20px}
+.btn.small{font-size:13px;padding:6px 10px}
+.gridwrap{position:relative;z-index:0;isolation:isolate;overscroll-behavior:contain;overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:68vh;background:#fff;-webkit-overflow-scrolling:touch}
+table.grid{border-collapse:separate;border-spacing:0;width:100%;user-select:none;-webkit-user-select:none}
+.grid th,.grid td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);height:30px;min-width:42px;text-align:center;font-size:12px;padding:0}
+.grid tr.hr td,.grid tr.hr th{border-top:1px solid #d6d3cc}
+.grid thead th{position:sticky;top:0;background:#fff;z-index:2;height:44px;line-height:1.25;font-weight:600}
+.grid thead th .dow{font-weight:400;font-size:11px;color:var(--sub)}
+.grid th.t{position:sticky;left:0;background:#fff;z-index:1;color:var(--sub);font-weight:400;min-width:46px;font-size:11px;vertical-align:top;padding-top:2px}
+.grid thead th.t{z-index:3}
+.sat,.sat .dow{color:#2563eb!important}.sun,.sun .dow{color:#dc2626!important}
+td.busy{background:var(--busy)}
+td.free{background:var(--free);cursor:pointer}
+@media (hover:hover){td.free:hover{background:var(--freeh)}}
+td.free.sel{background:var(--sel);color:#fff;font-weight:700}
+td.res{cursor:pointer;font-weight:600}
+.rank{display:inline-block;min-width:20px;padding:2px 6px;border-radius:6px;background:var(--sel);color:#fff;font-size:12px;font-weight:700;margin-right:6px;text-align:center}
+.rank.r2{background:#4f9a72}.rank.r3{background:#8fbfa3}
+.picks{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.picks .empty{color:var(--sub)}
+td.free.sel.r2{background:#4f9a72}td.free.sel.r3{background:#8fbfa3}
+td.res.pick{outline:2px solid #111;outline-offset:-2px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--sub);margin:8px 2px 0;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px;border:1px solid var(--line)}
+.sticky-bar{position:sticky;bottom:0;z-index:20;background:var(--bg);border-top:1px solid var(--line);padding:12px 0 6px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:12px}
+.count{font-size:14px;color:var(--sub)}
+.count b{color:var(--ink);font-size:18px}
+table.list{width:100%;border-collapse:collapse;font-size:14px}
+table.list th,table.list td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+table.list th{font-size:12px;color:var(--sub);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:#eef6f0;color:#14532d;border-radius:999px;padding:3px 10px;font-size:13px}
+.muted{color:var(--sub)}
+.warn{color:var(--warn)}
+pre.out{white-space:pre-wrap;background:#f4f3ef;border-radius:8px;padding:12px;font:13px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;margin:10px 0 0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d1d1f;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;max-width:90vw}
+.toast.on{opacity:1}
+.loading{padding:40px;text-align:center;color:var(--sub)}
+h2{font-size:15px;margin:0 0 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">1on1 日程調整</h1>
+  <div class="sub">緑のマスが空いている時間です。タップした順に<b>第1希望 → 第2希望 → 第3希望</b>になります（あとから何度でも修正OK）。</div>
+  <div id="demo" class="banner" hidden>デモモード：API_URL が未設定なので、ダミーの予定で表示しています。送信内容は保存されません。</div>
+
+  <div class="tabs">
+    <button data-tab="answer" class="on">回答する</button>
+    <button data-tab="result">集計を見る</button>
+  </div>
+
+  <div id="app"><div class="loading">読み込み中…</div></div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+/* ===== 設定：Apps Script のウェブアプリURLをここに貼る ===== */
+const API_URL = "https://script.google.com/macros/s/AKfycbw4D0r_IW1hj3dbZRp0SIDk3c8IuHUGcFaRc4-NziwVqEULi7wRkWg4Q9ootGFTlnObRQ/exec";
+const MAX_CHOICES = 3;   // 第何希望まで（Code.gs の MAX_CHOICES と合わせる）
+/* ========================================================== */
+
+const DEMO = !API_URL;
+const DOW = ['日','月','火','水','木','金','土'];
+const S = {
+  tab:'answer', week:0, days:[], times:[], slots:[], responses:[],
+  cell:{}, byStart:{}, who:{}, maxN:0,
+  selected:new Set(), name:'', comment:'', picked:null, plan:null, sending:false
+};
+
+/* ---------- storage (失敗しても動くように) ---------- */
+const store = {
+  get(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+};
+
+/* ---------- API ---------- */
+async function load(){
+  let d;
+  if (DEMO) d = demoData();
+  else {
+    const r = await fetch(API_URL + '?t=' + Date.now());
+    d = await r.json();
+    if (!d.ok) throw new Error(d.error || '読み込みに失敗しました');
+  }
+  if (d.title){ document.getElementById('title').textContent = d.title; document.title = d.title; }
+  S.days = d.days; S.times = d.times; S.slots = d.slots; S.responses = d.responses || [];
+  S.cell = {}; S.byStart = {};
+  for (const s of S.slots){
+    s.s = Date.parse(s.start); s.e = Date.parse(s.end);
+    S.cell[s.date + ' ' + s.time] = s; S.byStart[s.start] = s;
+  }
+  S.who = {}; S.maxN = 0;
+  for (const r of S.responses) r.slots.forEach((k, i) => {
+    if (!S.byStart[k]) return;
+    (S.who[k] = S.who[k] || []).push({ name:r.name, rank:i + 1 });
+    S.maxN = Math.max(S.maxN, S.who[k].length);
+  });
+  for (const k in S.who) S.who[k].sort((a,b) => a.rank - b.rank);
+  if (S.week >= weeks().length) S.week = 0;
+}
+
+async function submit(){
+  const name = S.name.trim();
+  if (!name){ toast('名前を入力してください'); document.getElementById('name').focus(); return; }
+  if (!S.selected.size){ toast('第1希望を選んでください'); return; }
+  S.sending = true; render();
+  const body = { action:'submit', name, comment:S.comment, slots:[...S.selected] };
+  try{
+    if (DEMO){
+      const i = S.responses.findIndex(r => r.name.toLowerCase() === name.toLowerCase());
+      const rec = { name, slots:body.slots, comment:S.comment, updatedAt:new Date().toISOString() };
+      if (i >= 0) S.responses[i] = rec; else S.responses.push(rec);
+      demoStore.responses = S.responses;
+    } else {
+      const r = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body) });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || '送信に失敗しました');
+    }
+    store.set('oneonone_name', name);
+    await load();
+    toast('送信しました。ありがとう！');
+  } catch(e){ toast('エラー：' + e.message); }
+  S.sending = false; render();
+}
+
+/* ---------- helpers ---------- */
+function weeks(){ const w=[]; for(let i=0;i<S.days.length;i+=7) w.push(S.days.slice(i,i+7)); return w; }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function dayOf(date){ return S.days.find(d => d.date === date); }
+function slotLabel(s){ const d = dayOf(s.date); return `${d ? d.label : s.date}(${d ? DOW[d.dow] : ''}) ${s.time}–${s.endTime}`; }
+let toastT;
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'), 2600); }
+
+function loadMine(){
+  const r = S.responses.find(r => r.name.toLowerCase() === S.name.trim().toLowerCase());
+  if (!r) return;
+  const valid = r.slots.filter(k => S.byStart[k]).slice(0, MAX_CHOICES);
+  S.selected = new Set(valid);
+  S.comment = r.comment || '';
+  const gone = r.slots.length - valid.length;
+  toast(gone ? `前回の回答を読み込みました（${gone}枠は予定が入ったため外れ、順位を繰り上げています）` : '前回の回答を読み込みました');
+}
+
+/* ---------- 割り当て案（全員に別々の枠をできるだけ割り振る） ---------- */
+function makePlan(){
+  const ms = S.responses.map(r => ({
+    name:r.name,
+    opts:r.slots.map((k, i) => S.byStart[k] ? { slot:S.byStart[k], rank:i + 1 } : null).filter(Boolean)
+  })).sort((a,b) => a.opts.length - b.opts.length);
+  let best = { n:-1, cost:Infinity, pick:[] }, iter = 0;
+  const pick = new Array(ms.length).fill(null), used = [];
+  const clash = s => used.some(u => s.s < u.e && u.s < s.e);
+  const better = (n, c) => n > best.n || (n === best.n && c < best.cost);
+  (function dfs(i, n, cost){
+    if (++iter > 300000) return;
+    const rem = ms.length - i;
+    if (!better(n + rem, cost + rem)) return;          // これ以上良くならない枝は切る
+    if (i === ms.length){ best = { n, cost, pick:pick.slice() }; return; }
+    for (const o of ms[i].opts){                       // 第1希望から順に試す
+      if (clash(o.slot)) continue;
+      used.push(o.slot); pick[i] = o;
+      dfs(i+1, n+1, cost + o.rank);
+      used.pop(); pick[i] = null;
+    }
+    dfs(i+1, n, cost);
+  })(0, 0, 0);
+  const assigned = [], unassigned = [];
+  ms.forEach((m,i) => best.pick[i] ? assigned.push({ name:m.name, slot:best.pick[i].slot, rank:best.pick[i].rank }) : unassigned.push(m.name));
+  assigned.sort((a,b) => a.slot.s - b.slot.s);
+  return { assigned, unassigned };
+}
+function planText(p){
+  let t = '【1on1 日程】\n' + p.assigned.map(a => `${slotLabel(a.slot)}  ${a.name}（第${a.rank}希望）`).join('\n');
+  if (p.unassigned.length) t += '\n\n未定（希望枠がすべて埋まっている／無効）：' + p.unassigned.join('、');
+  return t;
+}
+
+/* ---------- render ---------- */
+function gridHTML(mode){
+  const wk = weeks()[S.week] || [];
+  let h = '<table class="grid"><thead><tr><th class="t"></th>';
+  for (const d of wk){
+    const c = d.dow === 0 ? 'sun' : d.dow === 6 ? 'sat' : '';
+    h += `<th class="${c}">${d.label}<br><span class="dow">${DOW[d.dow]}</span></th>`;
+  }
+  h += '</tr></thead><tbody>';
+  for (const t of S.times){
+    const hr = t.endsWith(':00');
+    h += `<tr class="${hr ? 'hr' : ''}"><th class="t">${hr ? t : ''}</th>`;
+    for (const d of wk){
+      const s = S.cell[d.date + ' ' + t];
+      if (!s){ h += '<td class="busy"></td>'; continue; }
+      if (mode === 'answer'){
+        const r = rankOf(s.start);
+        h += `<td class="free${r ? ' sel r' + r : ''}" data-k="${s.start}" title="${s.time}–${s.endTime}">${r || ''}</td>`;
+      } else {
+        const n = (S.who[s.start] || []).length;
+        const a = S.maxN ? n / S.maxN : 0;
+        const st = n ? `background:rgba(31,122,77,${(0.18 + 0.72*a).toFixed(2)});color:${a > 0.55 ? '#fff' : '#1d1d1f'}` : 'background:#fbfbf9';
+        h += `<td class="res${S.picked === s.start ? ' pick' : ''}" data-k="${s.start}" style="${st}">${n || ''}</td>`;
+      }
+    }
+    h += '</tr>';
+  }
+  return h + '</tbody></table>';
+}
+
+function pagerHTML(){
+  const w = weeks(); if (w.length <= 1) return '';
+  const wk = w[S.week];
+  return `<div class="pager">
+    <button class="btn small" data-act="prev" ${S.week === 0 ? 'disabled' : ''}>← 前の週</button>
+    <span class="wk">${wk[0].label} – ${wk[wk.length-1].label}</span>
+    <button class="btn small" data-act="next" ${S.week >= w.length-1 ? 'disabled' : ''}>次の週 →</button>
+  </div>`;
+}
+
+function render(){
+  const app = document.getElementById('app');
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
+  if (!S.days.length){ app.innerHTML = '<div class="card muted">候補の日がありません。</div>'; return; }
+
+  if (S.tab === 'answer'){
+    app.innerHTML = `
+      <div class="card">
+        <label for="name">名前</label>
+        <input id="name" type="text" maxlength="30" placeholder="例：山田" value="${esc(S.name)}" autocomplete="name">
+        <div class="sub" style="margin-top:6px">同じ名前で送ると上書きされます。前に回答した人は名前を入れると前回の選択が出ます。</div>
+      </div>
+      ${pagerHTML()}
+      <div class="gridwrap" id="grid">${gridHTML('answer')}</div>
+      <div class="legend"><span><i style="background:var(--free)"></i>空き（タップで選択）</span><span><i style="background:var(--sel)"></i>希望（数字＝順位）</span><span><i style="background:var(--busy)"></i>予定あり</span></div>
+      <div class="card" style="margin-top:12px">
+        <label for="comment">ひとこと（任意）</label>
+        <textarea id="comment" maxlength="300" placeholder="例：オンライン希望、平日夜がうれしい など">${esc(S.comment)}</textarea>
+      </div>
+      <div class="sticky-bar">
+        <div id="picks" class="picks">${picksHTML()}</div>
+        <button class="btn primary" data-act="submit" ${S.sending ? 'disabled' : ''}>${S.sending ? '送信中…' : '送信する'}</button>
+      </div>`;
+    bindAnswer();
+  } else {
+    const rs = [...S.responses].sort((a,b) => a.name.localeCompare(b.name, 'ja'));
+    const picked = S.picked && S.byStart[S.picked];
+    const pickedNames = picked ? (S.who[S.picked] || []) : [];
+    app.innerHTML = `
+      ${pagerHTML()}
+      <div class="gridwrap" id="grid">${gridHTML('result')}</div>
+      <div class="legend"><span>数字 = その枠を希望している人数（マスをタップで名前と順位を表示）</span></div>
+      <div class="card" style="margin-top:12px">
+        ${picked
+          ? `<h2>${esc(slotLabel(picked))}</h2>${pickedNames.length ? `<div class="chips">${pickedNames.map(w => `<span class="chip">${esc(w.name)}・第${w.rank}希望</span>`).join('')}</div>` : '<span class="muted">まだ誰もいません</span>'}`
+          : '<span class="muted">マスをタップすると、その時間に行ける人が出ます。</span>'}
+      </div>
+      <div class="card">
+        <h2>回答状況（${rs.length}人）</h2>
+        ${rs.length ? `<table class="list"><thead><tr><th>名前</th><th>希望</th><th>ひとこと</th></tr></thead><tbody>
+          ${rs.map(r => `<tr><td>${esc(r.name)}</td><td>${r.slots.map((k, i) => S.byStart[k]
+              ? `<div><span class="rank r${i+1}">${i+1}</span>${esc(slotLabel(S.byStart[k]))}</div>`
+              : `<div class="warn"><span class="rank r${i+1}">${i+1}</span>予定が入り無効</div>`).join('')}</td><td class="muted">${esc(r.comment || '')}</td></tr>`).join('')}
+        </tbody></table>` : '<span class="muted">まだ回答がありません。</span>'}
+      </div>
+      <div class="card">
+        <h2>割り当て案</h2>
+        <div class="sub">全員がかぶらないように、できるだけ上位の希望で割り振ります。</div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" data-act="plan" ${rs.length ? '' : 'disabled'}>割り当て案を作る</button>
+          ${S.plan ? '<button class="btn" data-act="copy">テキストをコピー</button>' : ''}
+        </div>
+        ${S.plan ? `<pre class="out">${esc(planText(S.plan))}</pre>` : ''}
+      </div>
+      <div class="row"><button class="btn small" data-act="reload">最新に更新</button></div>`;
+    bindResult();
+  }
+}
+
+/* ---------- events ---------- */
+function rankOf(k){ const a = [...S.selected]; const i = a.indexOf(k); return i < 0 ? 0 : i + 1; }
+function picksHTML(){
+  const a = [...S.selected];
+  let h = '';
+  for (let i = 0; i < MAX_CHOICES; i++){
+    const s = S.byStart[a[i]];
+    h += s ? `<div><span class="rank r${i+1}">${i+1}</span>${esc(slotLabel(s))}</div>`
+           : `<div class="empty"><span class="rank r${i+1}" style="opacity:.35">${i+1}</span>第${i+1}希望${i ? '（任意）' : ''}</div>`;
+  }
+  return h;
+}
+function refreshMarks(){
+  document.querySelectorAll('#grid td.free').forEach(td => {
+    const r = rankOf(td.dataset.k);
+    td.className = 'free' + (r ? ' sel r' + r : '');
+    td.textContent = r || '';
+  });
+  const p = document.getElementById('picks'); if (p) p.innerHTML = picksHTML();
+}
+function bindAnswer(){
+  document.getElementById('grid').addEventListener('click', e => {
+    const td = e.target.closest('td.free'); if (!td) return;
+    const k = td.dataset.k;
+    if (S.selected.has(k)) S.selected.delete(k);        // 外すと下の順位が繰り上がる
+    else if (S.selected.size >= MAX_CHOICES){ toast(`第${MAX_CHOICES}希望までです。どれかを外してから選んでください`); return; }
+    else S.selected.add(k);
+    refreshMarks();
+  });
+  const name = document.getElementById('name');
+  name.addEventListener('input', () => { S.name = name.value; });
+  name.addEventListener('change', () => { S.name = name.value; const had = S.selected.size; loadMine(); if (S.selected.size || had) render(); });
+  document.getElementById('comment').addEventListener('input', e => { S.comment = e.target.value; });
+}
+function bindResult(){
+  document.getElementById('grid').addEventListener('click', e => {
+    const td = e.target.closest('td.res'); if (!td) return;
+    S.picked = S.picked === td.dataset.k ? null : td.dataset.k; render();
+  });
+}
+document.addEventListener('click', async e => {
+  const tab = e.target.closest('.tabs button');
+  if (tab){ S.tab = tab.dataset.tab; render(); return; }
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const a = b.dataset.act;
+  if (a === 'prev'){ S.week--; render(); }
+  if (a === 'next'){ S.week++; render(); }
+  if (a === 'submit') submit();
+  if (a === 'plan'){ S.plan = makePlan(); render(); }
+  if (a === 'copy'){ try{ await navigator.clipboard.writeText(planText(S.plan)); toast('コピーしました'); }catch(err){ toast('コピーできませんでした。手動で選択してください'); } }
+  if (a === 'reload'){ try{ await load(); S.plan = null; render(); toast('更新しました'); }catch(err){ toast('エラー：' + err.message); } }
+});
+
+/* ---------- demo data ---------- */
+const demoStore = { base:null, responses:null };
+function demoData(){
+  if (!demoStore.base){
+    const days = [], times = [], slots = [];
+    for (let m = 8*60; m + 30 <= 22*60; m += 30) times.push(String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0'));
+    const now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    for (let i = 0; i < 14; i++){
+      const d = new Date(t0); d.setDate(d.getDate() + i);
+      const date = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      days.push({ date, label:`${d.getMonth()+1}/${d.getDate()}`, dow:d.getDay() });
+      const weekday = d.getDay() > 0 && d.getDay() < 6;
+      times.forEach((t, j) => {
+        const start = new Date(d); start.setHours(8, 30*j, 0, 0);
+        if (start < now) return;
+        if (weekday && j >= 2 && j < 18 && rnd() < 0.75) return;   // 平日の昼は授業で埋まりがち
+        if (rnd() < 0.25) return;
+        const end = new Date(start.getTime() + 30*60000);
+        slots.push({ start:start.toISOString(), end:end.toISOString(), date, time:t,
+          endTime:String(end.getHours()).padStart(2,'0') + ':' + String(end.getMinutes()).padStart(2,'0') });
+      });
+    }
+    const pickSome = () => { const a = new Set(); while (a.size < 3) a.add(slots[Math.floor(rnd() * slots.length)].start); return [...a]; };
+    demoStore.base = { days, times, slots, slotMinutes:30 };
+    demoStore.responses = [
+      { name:'山田', slots:pickSome(), comment:'オンラインだと助かります', updatedAt:'' },
+      { name:'佐藤', slots:pickSome(), comment:'', updatedAt:'' },
+      { name:'鈴木', slots:pickSome(),  comment:'夜のほうが空いてます', updatedAt:'' },
+    ];
+  }
+  return Object.assign({ ok:true, title:'1on1 日程調整（デモ）' }, JSON.parse(JSON.stringify(demoStore.base)), { responses:demoStore.responses });
+}
+
+/* ---------- start ---------- */
+(async function init(){
+  if (DEMO) document.getElementById('demo').hidden = false;
+  S.name = store.get('oneonone_name');
+  try{
+    await load();
+    if (S.name) { const r = S.responses.find(r => r.name.toLowerCase() === S.name.toLowerCase()); if (r) loadMine(); }
+    render();
+  } catch(e){
+    document.getElementById('app').innerHTML = `<div class="card warn">読み込みに失敗しました：${esc(e.message)}<br><span class="muted">少し待って再読み込みしてください。</span></div>`;
+  }
+})();
+</script>
+</body>
+</html>
